@@ -70,25 +70,35 @@ window.addEventListener('appinstalled', () => {
   eventoInstalacionDiferido = null;
 });
 
-/* Detección de iOS y modo instalado.
-   iOS nunca dispara 'beforeinstallprompt': la instalación es manual
-   (Compartir -> Agregar a inicio), así que se muestra una guía visual. */
-function verificarEntornoIOS() {
-  const ua = navigator.userAgent;
-  // iPadOS 13+ se identifica como "Macintosh" pero tiene pantalla táctil
-  const esIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-  const esIOS = (/iPad|iPhone|iPod/.test(ua) || esIPadOS) && !window.MSStream;
-  const estaInstalada = window.navigator.standalone === true ||
-                        window.matchMedia('(display-mode: standalone)').matches;
+/* Detección por capacidades (no por marca de dispositivo).
+   Hay navegadores que no ofrecen instalación programática
+   ('beforeinstallprompt') pero sí permiten "Agregar a inicio" de forma manual.
+   Ese caso se reconoce por capacidades:
+   - no existe 'onbeforeinstallprompt' en window, y
+   - existe 'standalone' en navigator (propiedad exclusiva del modelo de
+     instalación manual de WebKit/Safari).
+   En ese caso se muestra una guía visual. */
+function puedeInstalarseProgramaticamente() {
+  return 'onbeforeinstallprompt' in window;
+}
 
-  // Si está en iPhone y aún la ve desde el navegador, mostrar instrucciones manuales
-  if (esIOS && !estaInstalada) {
-    const guiaIOS = document.getElementById('instrucciones-ios');
-    if (guiaIOS) guiaIOS.hidden = false;
+function requiereInstalacionManual() {
+  return !puedeInstalarseProgramaticamente() && 'standalone' in navigator;
+}
+
+function estaEnModoInstalado() {
+  return window.navigator.standalone === true ||
+         window.matchMedia('(display-mode: standalone)').matches;
+}
+
+function verificarSoporteInstalacion() {
+  if (requiereInstalacionManual() && !estaEnModoInstalado()) {
+    const guiaManual = document.getElementById('instrucciones-instalacion');
+    if (guiaManual) guiaManual.hidden = false;
   }
 }
 
-verificarEntornoIOS();
+verificarSoporteInstalacion();
 
 /* Registro del Service Worker (requisito de instalabilidad) */
 if ('serviceWorker' in navigator) {
